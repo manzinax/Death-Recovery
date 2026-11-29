@@ -8,7 +8,7 @@
   "name": "Death Recovery",
   "version": "v1.0.0",
   "developer": "manzinax",
-  "description": "Recover your Geometry Dash runs with Rewind and Checkpoint systems.",
+  "description": "Recover Geometry Dash runs with rewind and reusable checkpoints.",
   "settings": {
     "recovery-settings": {
       "type": "title",
@@ -17,7 +17,7 @@
     "safe-mode": {
       "type": "bool",
       "name": "Safe Mode",
-      "description": "Mark recovered runs as assisted and prevent completion or new records after recovery.",
+      "description": "Mark recovered runs as assisted and block completion or new records after recovery.",
       "default": true
     },
     "checkpoint-settings": {
@@ -27,7 +27,7 @@
     "auto-checkpoints": {
       "type": "bool",
       "name": "Enable automatic checkpoints",
-      "description": "Create reusable checkpoints during a run.",
+      "description": "Create reusable full-state checkpoints during a run.",
       "default": true
     },
     "checkpoint-interval": {
@@ -38,6 +38,16 @@
       "min": 1,
       "max": 60,
       "enable-if": "auto-checkpoints"
+    },
+    "notification-settings": {
+      "type": "title",
+      "name": "Notifications"
+    },
+    "notifications": {
+      "type": "bool",
+      "name": "Show recovery notifications",
+      "description": "Show notifications when recovering, restoring checkpoints, or when Safe Mode blocks a record.",
+      "default": true
     }
   }
 }
