@@ -468,8 +468,8 @@ class $modify(DeathRecoveryPauseLayer, PauseLayer) {
         );
         restoreButton->setEnabled(hasCheckpoints);
         restoreButton->setPosition(ccp(
-            CCDirector::sharedDirector()->getWinSize()->width - 43.0f,
-            CCDirector::sharedDirector()->getWinSize()->height * 0.21f
+            CCDirector::sharedDirector()->getWinSize().width - 43.0f,
+            CCDirector::sharedDirector()->getWinSize().height * 0.21f
         ));
         menu->addChild(restoreButton);
 
