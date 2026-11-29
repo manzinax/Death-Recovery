@@ -8,5 +8,36 @@
   "name": "Death Recovery",
   "version": "v1.0.0",
   "developer": "manzinax",
-  "description": "Recover your Geometry Dash runs with Rewind and Checkpoint systems."
+  "description": "Recover your Geometry Dash runs with Rewind and Checkpoint systems.",
+  "settings": {
+    "recovery-settings": {
+      "type": "title",
+      "name": "Recovery"
+    },
+    "safe-mode": {
+      "type": "bool",
+      "name": "Safe Mode",
+      "description": "Mark recovered runs as assisted and prevent completion or new records after recovery.",
+      "default": true
+    },
+    "checkpoint-settings": {
+      "type": "title",
+      "name": "Automatic Checkpoints"
+    },
+    "auto-checkpoints": {
+      "type": "bool",
+      "name": "Enable automatic checkpoints",
+      "description": "Create reusable checkpoints during a run.",
+      "default": true
+    },
+    "checkpoint-interval": {
+      "type": "int",
+      "name": "Checkpoint interval (seconds)",
+      "description": "Time between automatic checkpoints. Defaults to 5 seconds.",
+      "default": 5,
+      "min": 1,
+      "max": 60,
+      "enable-if": "auto-checkpoints"
+    }
+  }
 }
