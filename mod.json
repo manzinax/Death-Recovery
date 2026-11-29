@@ -9,6 +9,12 @@
   "version": "v1.0.0",
   "developer": "manzinax",
   "description": "Recover Geometry Dash runs with rewind and reusable checkpoints.",
+  "resources": {
+    "sprites": [
+      "resources/rewind-disabled.png",
+      "resources/rewind-enabled.png"
+    ]
+  },
   "settings": {
     "recovery-settings": {
       "type": "title",
@@ -46,7 +52,7 @@
     "notifications": {
       "type": "bool",
       "name": "Show recovery notifications",
-      "description": "Show notifications when recovering, restoring checkpoints, or when Safe Mode blocks a record.",
+      "description": "Show notifications for recovery, checkpoints, and Safe Mode.",
       "default": true
     }
   }
