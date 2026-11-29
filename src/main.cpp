@@ -206,7 +206,7 @@ private:
 
 } // namespace
 
-$modify(DeathRecoveryPlayLayer, PlayLayer) {
+class $modify(DeathRecoveryPlayLayer, PlayLayer) {
     void onEnterTransitionDidFinish() {
         PlayLayer::onEnterTransitionDidFinish();
         resetRunState(this);
@@ -287,7 +287,7 @@ $modify(DeathRecoveryPlayLayer, PlayLayer) {
     }
 };
 
-$modify(DeathRecoveryPauseLayer, PauseLayer) {
+class $modify(DeathRecoveryPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
 
@@ -347,7 +347,7 @@ $modify(DeathRecoveryPauseLayer, PauseLayer) {
     }
 };
 
-$modify(DeathRecoveryRetryLevelLayer, RetryLevelLayer) {
+class $modify(DeathRecoveryRetryLevelLayer, RetryLevelLayer) {
     void customSetup() {
         RetryLevelLayer::customSetup();
 
