@@ -1,13 +1,15 @@
 # Death Recovery
 
-Geode mod for Geometry Dash 2.2091 (Windows and Android).
+Geode mod for Geometry Dash 2.2091. Gameplay hooks currently target Windows.
 
-## Current stage
+## Features in progress
 
-The project now has a minimal Geode mod entry point and settings for Safe Mode and automatic checkpoints. Safe Mode defaults to on. Automatic checkpoints default to on and the interval defaults to 5 seconds, adjustable from 1 to 60 seconds.
+- The pause menu has a Rewind button. It is disabled while alive and enabled after death when a snapshot from about one second before death is available.
+- Rewind and automatic checkpoint restore use Geometry Dash's full CheckpointObject state, then show a 3-2-1 countdown before resuming.
+- Automatic checkpoints default to every 5 seconds. The interval is configurable from 1 to 60 seconds. Checkpoints remain available to reuse during the run; the pause-menu selector cycles through saved checkpoints.
+- The pause menu's Options button opens this mod's Geode settings: Safe Mode, automatic checkpoints, interval, and notifications.
+- Safe Mode defaults to on and marks recovery as assisted, blocking completion and new records after recovery.
 
-The gameplay systems are still under development. This stage does not add the pause-menu Rewind button, capture game-state snapshots, restore a snapshot from one second before death, show the 3-2-1 countdown, or enforce assisted-run completion rules. It does not move the player as a substitute for restoring game state.
+## Build and validation
 
-## Build
-
-Run `geode build` from this folder after installing the Geode SDK, CMake, and a compatible C++ toolchain. The current development environment has the SDK, but CMake is not available on PATH, so a local build has not yet been verified.
+The Windows source compiled successfully through GitHub Actions with Geode SDK 6.1.0 and Geometry Dash 2.2091. In-game behavior has not been verified yet. Android gameplay hooks are not implemented yet.
