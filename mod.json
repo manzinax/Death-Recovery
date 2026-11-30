@@ -26,6 +26,12 @@
       "description": "Mark recovered runs as assisted and block completion or new records after recovery.",
       "default": true
     },
+    "prefer-auto-checkpoint": {
+      "type": "bool",
+      "name": "Recover from latest automatic checkpoint",
+      "description": "Use the most recent automatic checkpoint instead of the state from one second before death when possible.",
+      "default": false
+    },
     "checkpoint-settings": {
       "type": "title",
       "name": "Automatic Checkpoints"

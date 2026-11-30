@@ -4,11 +4,10 @@ Geode mod for Geometry Dash 2.2091. Gameplay hooks currently target Windows.
 
 ## Controls
 
-- The pause menu shows the supplied rewind icon on the right. It is gray during a live run and changes to the bright icon after death.
-- Tap the icon after death to restore the saved full game state from about one second before death. Hold it for three seconds to open Death Recovery settings.
-- Automatic checkpoints default to every 5 seconds. The interval can be changed from 1 to 60 seconds, and saved checkpoints stay reusable for the run.
-- Use the compact CP selector and Restore control on the right side of the pause screen to choose and load an automatic checkpoint.
-- Safe Mode defaults to on, marks recovered runs as assisted, and blocks completion and new records after recovery.
+- The pause menu shows only the supplied rewind icon. It is larger and set in from the right edge; its gray image is used during a live run and its bright image after death.
+- Tap it after death to restore the full state saved one second before death, then wait through the visible 3-2-1 countdown. The setting `Recover from latest automatic checkpoint` switches recovery to the newest automatic checkpoint when one exists.
+- Hold the icon for three seconds to open Death Recovery settings, including the automatic checkpoint interval (5 seconds by default; configurable from 1 to 60 seconds).
+- Automatic checkpoints remain saved and can be reused during the run. Safe Mode defaults to on, marks recovered runs as assisted, and blocks completion and new records after recovery.
 
 ## Build and validation
 
