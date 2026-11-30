@@ -14,8 +14,7 @@ using namespace geode::prelude;
 #include <Geode/modify/RetryLevelLayer.hpp>
 
 namespace {
-constexpr double kRewindSnapshotInterval = 1.0 / 30.0;
-constexpr int kSettingsHoldActionTag = 76139;
+constexpr double kRewindSnapshotInterval = 1.0 / 60.0;
 
 struct TimedCheckpoint {
     double elapsed = 0.0;
@@ -30,7 +29,6 @@ struct RecoveryRunState {
     bool assisted = false;
     double rewindTime = 0.0;
     CheckpointObject* rewindCheckpoint = nullptr;
-    size_t selectedAutomaticCheckpoint = 0;
     std::deque<TimedCheckpoint> rewindHistory;
     std::deque<TimedCheckpoint> automaticCheckpoints;
 };
@@ -113,7 +111,6 @@ void captureAutomaticCheckpoint(PlayLayer* layer, RecoveryRunState& state) {
 
     keepCheckpoint(state.automaticCheckpoints, state.elapsed, checkpoint);
     state.automaticCheckpointClock = state.elapsed;
-    state.selectedAutomaticCheckpoint = state.automaticCheckpoints.size() - 1;
     log::info("Death Recovery saved an automatic checkpoint at {:.2f}s", state.elapsed);
 }
 
@@ -134,6 +131,30 @@ void selectRewindCheckpoint(RecoveryRunState& state) {
             break;
         }
     }
+}
+
+void markRunDead(RecoveryRunState& state) {
+    if (state.dead) {
+        return;
+    }
+    state.dead = true;
+    selectRewindCheckpoint(state);
+}
+
+TimedCheckpoint recoveryTarget(RecoveryRunState& state) {
+    if (Mod::get()->getSettingValue<bool>("prefer-auto-checkpoint") &&
+        !state.automaticCheckpoints.empty()) {
+        return state.automaticCheckpoints.back();
+    }
+
+    if (state.rewindCheckpoint) {
+        return {state.rewindTime, state.rewindCheckpoint};
+    }
+
+    // Early deaths may happen before a full one-second rewind window exists.
+    return state.automaticCheckpoints.empty()
+        ? TimedCheckpoint{}
+        : state.automaticCheckpoints.back();
 }
 
 void pruneRewindHistory(RecoveryRunState& state, double restoredTime) {
@@ -267,6 +288,9 @@ bool beginRestore(
         return false;
     }
 
+    // Loading a checkpoint can touch the game's scheduler state. Keep the restored
+    // level frozen until the countdown layer resumes it.
+    layer->pause();
     overlay->setVisible(false);
     scene->addChild(countdown, 100000);
     notify("Run marked assisted after recovery", NotificationIcon::Warning);
@@ -292,6 +316,11 @@ class $modify(DeathRecoveryPlayLayer, PlayLayer) {
         }
 
         PlayLayer::postUpdate(dt);
+        // destroyPlayer is the main death signal. Checking the player flags after
+        // the base update catches deaths caused through alternate game paths too.
+        if ((m_player1 && m_player1->m_isDead) || (m_player2 && m_player2->m_isDead)) {
+            markRunDead(state);
+        }
         if (state.dead) {
             return;
         }
@@ -317,9 +346,8 @@ class $modify(DeathRecoveryPlayLayer, PlayLayer) {
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
         auto& state = runState(this);
-        if (!state.dead) {
-            state.dead = true;
-            selectRewindCheckpoint(state);
+        if (player && (player == m_player1 || player == m_player2)) {
+            markRunDead(state);
         }
         PlayLayer::destroyPlayer(player, object);
     }
@@ -365,22 +393,10 @@ class $modify(DeathRecoveryPlayLayer, PlayLayer) {
 
 class $modify(DeathRecoveryPauseLayer, PauseLayer) {
     struct Fields {
-        CCLabelBMFont* checkpointLabel = nullptr;
+        bool recoveryButtonHeld = false;
         bool longPressTriggered = false;
+        float recoveryButtonHoldTime = 0.0f;
     };
-
-    static std::string checkpointButtonText(RecoveryRunState const& state) {
-        if (state.automaticCheckpoints.empty()) {
-            return "CP: none";
-        }
-
-        auto const index = std::min(
-            state.selectedAutomaticCheckpoint,
-            state.automaticCheckpoints.size() - 1
-        );
-        return "CP " + std::to_string(index + 1) + "/" +
-            std::to_string(state.automaticCheckpoints.size());
-    }
 
     void customSetup() {
         PauseLayer::customSetup();
@@ -392,33 +408,31 @@ class $modify(DeathRecoveryPauseLayer, PauseLayer) {
 
         auto found = s_runStates.find(layer);
         const bool isDead = found != s_runStates.end() && found->second.dead;
-        auto* menu = CCMenu::create();
-        if (!menu) {
-            return;
-        }
-        menu->setPosition(CCPointZero);
-        menu->setID("death-recovery-menu"_spr);
 
         auto* rewindSprite = CCSprite::create(
             isDead ? "rewind-enabled.png"_spr : "rewind-disabled.png"_spr
         );
         if (rewindSprite) {
             auto const size = CCDirector::sharedDirector()->getWinSize();
-            const float targetSize = std::clamp(size.height * 0.09f, 20.0f, 32.0f);
+            const float targetSize = std::clamp(size.height * 0.075f, 44.0f, 60.0f);
             rewindSprite->setScale(targetSize / rewindSprite->getContentSize().height);
 
             auto* rewindButton = geode::Button::createWithNode(rewindSprite);
             if (rewindButton) {
                 rewindButton->setID("rewind-button"_spr);
                 rewindButton->setAnimationType(geode::Button::AnimationType::None);
-                rewindButton->setTouchMultiplier(1.6f);
+                rewindButton->setTouchMultiplier(1.5f);
+                // Keep touch enabled while alive so a 3-second hold can still open
+                // settings. Its supplied gray artwork communicates the disabled state.
                 rewindButton->setEnabled(true);
-                rewindButton->setPosition(ccp(size.width - targetSize * 0.85f, size.height * 0.43f));
+                rewindButton->setPosition(ccp(size.width - 105.0f, size.height * 0.43f));
                 rewindButton->setSelectCallback([this](geode::Button*) {
-                    this->onRecoveryButtonSelected();
+                    m_fields->recoveryButtonHeld = true;
+                    m_fields->recoveryButtonHoldTime = 0.0f;
+                    m_fields->longPressTriggered = false;
                 });
                 rewindButton->setUnselectCallback([this](geode::Button*) {
-                    this->stopActionByTag(kSettingsHoldActionTag);
+                    m_fields->recoveryButtonHeld = false;
                 });
                 rewindButton->setActivateCallback([this](geode::Button*) {
                     this->onRecoveryButtonActivated();
@@ -429,79 +443,37 @@ class $modify(DeathRecoveryPauseLayer, PauseLayer) {
             log::error("Death Recovery could not load its rewind button image.");
         }
 
-        auto* checkpointLabel = CCLabelBMFont::create(
-            found == s_runStates.end()
-                ? "CP: none"
-                : checkpointButtonText(found->second).c_str(),
-            "bigFont.fnt"
-        );
-        if (!checkpointLabel) {
-            return;
-        }
-        checkpointLabel->setScale(0.55f);
-        m_fields->checkpointLabel = checkpointLabel;
-
-        auto* chooseButton = CCMenuItemSpriteExtra::create(
-            checkpointLabel,
+        // Poll on the global scheduler with the pause flag off. A delayed action or
+        // node-scheduled timer can stop when Geometry Dash pauses the play layer.
+        CCScheduler::get()->scheduleSelector(
+            schedule_selector(DeathRecoveryPauseLayer::updateRecoveryHold),
             this,
-            menu_selector(DeathRecoveryPauseLayer::onChooseCheckpoint)
+            0.05f,
+            false
         );
-        const bool hasCheckpoints =
-            found != s_runStates.end() &&
-            !found->second.automaticCheckpoints.empty();
-        chooseButton->setEnabled(hasCheckpoints);
-        chooseButton->setPosition(ccp(
-            CCDirector::sharedDirector()->getWinSize().width - 43.0f,
-            CCDirector::sharedDirector()->getWinSize().height * 0.30f
-        ));
-        menu->addChild(chooseButton);
-
-        auto* restoreLabel = CCLabelBMFont::create("Restore", "bigFont.fnt");
-        if (!restoreLabel) {
-            return;
-        }
-        restoreLabel->setScale(0.55f);
-        auto* restoreButton = CCMenuItemSpriteExtra::create(
-            restoreLabel,
-            this,
-            menu_selector(DeathRecoveryPauseLayer::onRestoreCheckpoint)
-        );
-        restoreButton->setEnabled(hasCheckpoints);
-        restoreButton->setPosition(ccp(
-            CCDirector::sharedDirector()->getWinSize().width - 43.0f,
-            CCDirector::sharedDirector()->getWinSize().height * 0.21f
-        ));
-        menu->addChild(restoreButton);
-
-        this->addChild(menu, 10001);
     }
 
-    void onRecoveryButtonSelected() {
-        m_fields->longPressTriggered = false;
-        this->stopActionByTag(kSettingsHoldActionTag);
-
-        auto* holdAction = CCSequence::create(
-            CCDelayTime::create(3.0f),
-            CCCallFunc::create(
-                this,
-                callfunc_selector(DeathRecoveryPauseLayer::onRecoveryHoldComplete)
-            ),
-            nullptr
+    void onExit() {
+        CCScheduler::get()->unscheduleSelector(
+            schedule_selector(DeathRecoveryPauseLayer::updateRecoveryHold),
+            this
         );
-        if (!holdAction) {
-            return;
-        }
-        holdAction->setTag(kSettingsHoldActionTag);
-        this->runAction(holdAction);
+        PauseLayer::onExit();
     }
 
-    void onRecoveryHoldComplete() {
-        m_fields->longPressTriggered = true;
-        openSettingsPopup(Mod::get());
+    void updateRecoveryHold(float dt) {
+        if (!m_fields->recoveryButtonHeld || m_fields->longPressTriggered) {
+            return;
+        }
+        m_fields->recoveryButtonHoldTime += dt;
+        if (m_fields->recoveryButtonHoldTime >= 3.0f) {
+            m_fields->longPressTriggered = true;
+            m_fields->recoveryButtonHeld = false;
+            openSettingsPopup(Mod::get());
+        }
     }
 
     void onRecoveryButtonActivated() {
-        this->stopActionByTag(kSettingsHoldActionTag);
         if (m_fields->longPressTriggered) {
             m_fields->longPressTriggered = false;
             return;
@@ -512,48 +484,14 @@ class $modify(DeathRecoveryPauseLayer, PauseLayer) {
         if (found == s_runStates.end() || !found->second.dead) {
             return;
         }
-        if (!found->second.rewindCheckpoint) {
-            notify("No one-second rewind snapshot was available for this death.", NotificationIcon::Warning);
+        auto const checkpoint = recoveryTarget(found->second);
+        if (!checkpoint.checkpoint) {
+            notify("No saved checkpoint was available for this recovery.", NotificationIcon::Warning);
             return;
         }
 
-        TimedCheckpoint entry{
-            found->second.rewindTime,
-            found->second.rewindCheckpoint
-        };
-        if (beginRestore(layer, found->second, entry, this)) {
-            notify("Rewound to the saved state before death", NotificationIcon::Success);
-        }
-    }
-
-    void onChooseCheckpoint(CCObject*) {
-        auto* layer = PlayLayer::get();
-        auto found = layer ? s_runStates.find(layer) : s_runStates.end();
-        if (found == s_runStates.end() || found->second.automaticCheckpoints.empty()) {
-            return;
-        }
-
-        auto& state = found->second;
-        state.selectedAutomaticCheckpoint =
-            (state.selectedAutomaticCheckpoint + 1) % state.automaticCheckpoints.size();
-        m_fields->checkpointLabel->setString(checkpointButtonText(state).c_str());
-    }
-
-    void onRestoreCheckpoint(CCObject*) {
-        auto* layer = PlayLayer::get();
-        auto found = layer ? s_runStates.find(layer) : s_runStates.end();
-        if (found == s_runStates.end() || found->second.automaticCheckpoints.empty()) {
-            return;
-        }
-
-        auto& state = found->second;
-        state.selectedAutomaticCheckpoint = std::min(
-            state.selectedAutomaticCheckpoint,
-            state.automaticCheckpoints.size() - 1
-        );
-        auto const checkpoint = state.automaticCheckpoints[state.selectedAutomaticCheckpoint];
-        if (beginRestore(layer, state, checkpoint, this)) {
-            notify("Automatic checkpoint restored", NotificationIcon::Success);
+        if (beginRestore(layer, found->second, checkpoint, this)) {
+            notify("Saved checkpoint restored", NotificationIcon::Success);
         }
     }
 };
