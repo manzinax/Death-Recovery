@@ -290,7 +290,7 @@ bool beginRestore(
 
     // Loading a checkpoint can touch the game's scheduler state. Keep the restored
     // level frozen until the countdown layer resumes it.
-    layer->pause();
+    layer->pauseSchedulerAndActions();
     overlay->setVisible(false);
     scene->addChild(countdown, 100000);
     notify("Run marked assisted after recovery", NotificationIcon::Warning);
